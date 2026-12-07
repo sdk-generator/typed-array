@@ -37,8 +37,27 @@ final class KnownLimitationsTest extends TestCase
     public function testExternalArrayIteratorAllowsNativeWritesWithoutTypeValidation(): void
     {
         $numbers = new IntegerArray([1]);
-        // PHP 8.6 deprecates an object as the array of an ArrayIterator, for this reason; the limitation holds until it is removed.
-        $iterator = @new ArrayIterator($numbers);
+        // PHP 8.6 deprecates object-backed iterators. Preserve all other diagnostics.
+        $previousHandler = null;
+        $previousHandler = set_error_handler(
+            static function (int $severity, string $message, string $file, int $line) use (&$previousHandler): bool {
+                if (
+                    $severity === E_DEPRECATED
+                    && $message === 'ArrayIterator::__construct(): Using an object as a backing array for ArrayIterator is deprecated, as it allows violating class constraints and invariants'
+                ) {
+                    return true;
+                }
+
+                return $previousHandler !== null
+                    ? $previousHandler($severity, $message, $file, $line)
+                    : false;
+            }
+        );
+        try {
+            $iterator = new ArrayIterator($numbers);
+        } finally {
+            restore_error_handler();
+        }
         $iterator[0] = 'wrong';
 
         self::assertSame('wrong', $numbers[0]);
