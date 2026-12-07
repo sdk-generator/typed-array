@@ -2,6 +2,12 @@
 
 All notable changes will be documented here. Version numbering follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- `TypedArray::of(User::class)` is a `GenericArray<User>` to static analysis (it was `GenericArray<mixed>`), so PHPStan and IDEs know the type of its items. Any other type is still `mixed`. PHPDoc only.
+- Tested on PHP 8.6 (CI runs 8.0 through 8.6). The minimum stays PHP 8.0.
+
 ## [1.4.0] — 2026-12-03
 
 ### Changed
