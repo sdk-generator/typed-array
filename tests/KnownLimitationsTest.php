@@ -37,7 +37,8 @@ final class KnownLimitationsTest extends TestCase
     public function testExternalArrayIteratorAllowsNativeWritesWithoutTypeValidation(): void
     {
         $numbers = new IntegerArray([1]);
-        $iterator = new ArrayIterator($numbers);
+        // PHP 8.6 deprecates an object as the array of an ArrayIterator, for this reason; the limitation holds until it is removed.
+        $iterator = @new ArrayIterator($numbers);
         $iterator[0] = 'wrong';
 
         self::assertSame('wrong', $numbers[0]);

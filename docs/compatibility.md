@@ -1,6 +1,6 @@
 # Compatibility and runtime validation contract
 
-TypedArray requires PHP 8.0 or later. CI exercises PHP 8.0 through PHP 8.5, including versions that no longer receive upstream security updates. Production deployments should use a supported PHP version.
+TypedArray requires PHP 8.0 or later. CI exercises PHP 8.0 through PHP 8.6, including versions that no longer receive upstream security updates. Production deployments should use a supported PHP version.
 
 ## Validated operations
 
@@ -13,7 +13,7 @@ For these operations, incompatible values throw `TypeError`. The library uses PH
 TypedArray extends `ArrayObject` for compatibility with native SPL collections. Some writes act directly on inherited native storage instead of invoking `TypedArray::offsetSet()` or `TypedArray::append()`:
 
 - `$collection->getIterator()[0] = $value` (writable iterator returned by `getIterator()`).
-- `(new \\ArrayIterator($collection))[0] = $value` (external writable iterator).
+- `(new \\ArrayIterator($collection))[0] = $value` (external writable iterator). PHP 8.6 deprecates passing an object to `ArrayIterator` for this reason.
 - `foreach ($collection as &$value) { ... }` (assignment through a reference).
 
 These operations can change an element to a different type without throwing `TypeError`. They are deliberate native SPL interoperability behavior for the compatible 1.x API, not failed expectations in the test suite. The three paths are covered by executable tests in `tests/KnownLimitationsTest.php`.

@@ -322,10 +322,13 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
     }
 
     /**
-     * A typed array of any declared type, without writing a subclass.
+     * A typed array of any declared type, without writing a subclass. Given a class name, static analysis knows the
+     * type of its items (`TypedArray::of(User::class)` is a `GenericArray<User>`); any other type is `mixed` to it.
      *
+     * @template TClass of object
+     * @param class-string<TClass>|string $type
      * @param array<array-key, mixed> $items
-     * @return GenericArray<mixed>
+     * @return ($type is class-string<TClass> ? GenericArray<TClass> : GenericArray<mixed>)
      */
     public static function of(string $type, array $items = []): GenericArray
     {
