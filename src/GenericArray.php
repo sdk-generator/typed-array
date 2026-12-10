@@ -19,4 +19,15 @@ final class GenericArray extends TypedArray
         $this->expected_type = $type;
         parent::__construct($items);
     }
+
+    /**
+     * Not available: a GenericArray takes its type in the constructor, which a trusted build does not run.
+     *
+     * @param array<array-key, TValue> $items
+     * @return static
+     */
+    public static function trusted(array $items = []): static
+    {
+        throw new \LogicException('GenericArray needs its type: use new GenericArray($type, $items), or a subclass that declares $expected_type.');
+    }
 }
