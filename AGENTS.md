@@ -32,6 +32,7 @@ Valen igual para un chat en local que para uno en la nube. Claude Code las lee a
 
 ## Pruebas y seguimiento
 
+- Un trabajo no está terminado hasta que está documentado: además del CHANGELOG, la documentación de uso (README y `docs/`) explica cómo se usa lo nuevo o lo que cambia, con ejemplos.
 - Valida con las pruebas adecuadas, la CI y un smoke de instalación. Un cambio que toca lo que usa el runtime se prueba contra la CI del runtime antes de publicar esta librería.
 - Actualiza `pendientes.md`, si existe, con lo que de verdad falta, sin duplicar el CHANGELOG.
 
