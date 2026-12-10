@@ -4,6 +4,13 @@ All notable changes will be documented here. Version numbering follows [Semantic
 
 ## [Unreleased]
 
+### Added
+- **Rules besides the type.** `$item_rules` (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) and `$array_rules` (`minItems`, `maxItems`, `uniqueItems`), with the meaning they have in JSON Schema. They are checked wherever the type is, plus `minItems` on `unset()`. An unknown rule or a wrong argument is a `LogicException`. See [docs/rules.md](docs/rules.md).
+- `TypedArray\RuleViolation`, a `ValueError`, for a value of the right type that breaks a rule. A wrong type is still a `TypeError`.
+- `TypedArray::trusted($items)` builds a collection without checking its items, for items already checked (such as those a decoder has just built). Later writes are checked as usual. `GenericArray::trusted()` is refused, because its type comes from the constructor.
+
+A collection without rules behaves and performs as before.
+
 ## [1.4.1] — 2026-12-08
 
 ### Changed

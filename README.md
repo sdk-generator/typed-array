@@ -39,6 +39,33 @@ $ids->accepts('x');                           // false, never throws
 
 `filter()` returns a collection of the same class and type, keys preserved; `map()` returns a plain array because its results need not be of the declared type.
 
+## Rules besides the type
+
+A collection can also check the values it holds, with the rules of JSON Schema:
+
+```php
+use TypedArray\StringArray;
+
+final class TagsArray extends StringArray
+{
+    protected array $item_rules = ['maxLength' => 50, 'pattern' => '^[a-z-]+$'];
+    protected array $array_rules = ['maxItems' => 10, 'uniqueItems' => true];
+}
+
+$tags = new TagsArray(['php', 'typed-array']);
+$tags[] = 'Not A Tag';   // RuleViolation: Must satisfy pattern '^[a-z-]+$'
+```
+
+`$item_rules` takes `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`; `$array_rules` takes `minItems`, `maxItems` and `uniqueItems`. They are checked wherever the type is: on construction, `append()`, `$list[] = ...`, `exchangeArray()` and unserialization. A wrong type is still a `TypeError`; a broken rule is a `TypedArray\RuleViolation`, a `ValueError`. Details: [docs/rules.md](docs/rules.md).
+
+## Building from items already checked
+
+When the items have just been built with their exact type (for example by a JSON decoder), checking them again is wasted work. `trusted()` builds the collection without checking; later writes are checked as usual:
+
+```php
+$users = UserArray::trusted($decodedUsers);
+```
+
 ## Installation
 
 ### Composer
@@ -187,7 +214,7 @@ $invalidUserArray = new UserArray([
 
 ### Handle Exceptions
 
-When a value doesn't meet the validation rules, an exception is thrown. You can handle it as follows:
+A value of the wrong type throws `TypeError`; a value that breaks one of the collection's rules throws `TypedArray\RuleViolation`, which is a `ValueError`. You can handle them as follows:
 
 ```php
 <?php
@@ -195,6 +222,12 @@ try {
     $intArray[] = "Invalid Value";
 } catch (TypeError $TypeError) {
     echo "Caught exception: " . $TypeError->getMessage(); // Validation error message
+}
+
+try {
+    $tags[] = str_repeat('a', 51);
+} catch (\TypedArray\RuleViolation $violation) {
+    echo $violation->getMessage(); // Incorrect array item. Must satisfy maxLength 50: a string of 51 characters given.
 }
 ```
 
@@ -224,6 +257,7 @@ The [KnownLimitationsTest.php](tests/KnownLimitationsTest.php) suite documents t
 ## More documentation
 
 - [Typed SDK object collections](docs/custom-types.md)
+- [Rules besides the type, and trusted builds](docs/rules.md)
 - [Compatibility and type-safety limits](docs/compatibility.md)
 - [Maintainer release process](docs/releasing.md)
 - [Security policy](SECURITY.md)
