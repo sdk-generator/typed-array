@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are intended for the latest maintained stable release of TypedArray. Until a new stable release is published, the current stable version is 1.0.2. PHP runtime versions follow the compatibility policy documented in `composer.json`.
+Security fixes are intended for the latest maintained stable release of TypedArray. See Packagist for the currently maintained release and `composer.json` for the supported PHP versions. [Published package](https://packagist.org/packages/sdk-generator/typed-array)
 
 ## Reporting a vulnerability
 

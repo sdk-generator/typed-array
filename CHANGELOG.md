@@ -8,8 +8,17 @@ All notable changes will be documented here. Version numbering follows [Semantic
 - **Rules besides the type.** `$item_rules` (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) and `$array_rules` (`minItems`, `maxItems`, `uniqueItems`), with the meaning they have in JSON Schema. They are checked wherever the type is, plus `minItems` on `unset()`. An unknown rule or a wrong argument is a `LogicException`. See [docs/rules.md](docs/rules.md).
 - `TypedArray\RuleViolation`, a `ValueError`, for a value of the right type that breaks a rule. A wrong type is still a `TypeError`.
 - `TypedArray::trusted($items)` builds a collection without checking its items, for items already checked (such as those a decoder has just built). Later writes are checked as usual. `GenericArray::trusted()` is refused, because its type comes from the constructor.
+- `validateContents()` explicitly validates the current items and collection rules, including after a trusted build.
 
-A collection without rules behaves and performs as before.
+### Fixed
+
+- Rejected writes preserve stored values and input references. Count-only writes check the number of items without copying the collection.
+- Uniqueness compares JSON values recursively and keeps distinct 64-bit integers distinct. Decimal `multipleOf` checks use the value's shortest round-trip representation.
+- Checked construction validates each instance's rule declarations. Trusted builds require a type declared as a class property default.
+
+### Performance
+
+- Collections load the rule checks on demand.
 
 ## [1.4.1] — 2026-12-08
 
@@ -20,7 +29,7 @@ A collection without rules behaves and performs as before.
 ## [1.4.0] — 2026-12-03
 
 ### Changed
-- **New package name: `sdk-generator/typed-array`.** The repository moved to the [sdk-generator](https://github.com/sdk-generator) organization as `typed-array`. Install it with `composer require sdk-generator/typed-array`; the package declares `replace: typedarray/typedarray`, so code that required the old name keeps resolving. `typedarray/typedarray` is abandoned in favour of the new name. The namespace (`TypedArray\\`) and the code are unchanged.
+- **New package name: `sdk-generator/typed-array`.** The repository moved to the [sdk-generator](https://github.com/sdk-generator) organization as `typed-array`. Install it with `composer require sdk-generator/typed-array`. It can replace `typedarray/typedarray` at the same version. The old package is abandoned in favour of the new name. Both packages use the `TypedArray` namespace.
 
 ## [1.3.1] — 2026-11-24
 

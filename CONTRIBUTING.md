@@ -8,9 +8,8 @@ TypedArray provides small, runtime-validated collections for PHP. Keep changes f
 
 ## Branches and pull requests
 
-- `develop` is the integration branch for changes. Open pull requests against `develop`.
-- `master` is the stable branch. Releases are prepared from reviewed code on `master`.
-- Do not create version tags from `develop` or change the published Composer package name as part of an unrelated pull request.
+- Work on a branch and open pull requests against `master`. Releases are prepared from reviewed code on `master`.
+- Reserve version tags and package metadata changes for release preparation.
 - For a bug fix, explain the affected behavior, provide a minimal reproduction, and include a regression test when the test suite is available.
 - For a behavior or compatibility change, document the rationale and migration impact before it is merged.
 
@@ -29,7 +28,7 @@ php examples/class.php
 
 The examples include deliberately invalid inserts and catch the resulting error. An error message at the end of an example is therefore expected.
 
-Run `composer test` to execute the PHPUnit suite. GitHub Actions runs the same tests across PHP 8.0–8.6 on pushes and pull requests to `develop` and `master`. The `KnownLimitationsTest` suite deliberately marks currently unfixed issues as skipped; skipped tests are not evidence that the issue is fixed. Enable each regression test when the implementation is corrected.
+Run `composer test` to execute the PHPUnit suite. GitHub Actions runs the same tests across PHP 8.0–8.6 on pushes and pull requests to `master`. The `KnownLimitationsTest` suite exercises the supported native SPL write-through behavior.
 
 ## Reporting issues
 

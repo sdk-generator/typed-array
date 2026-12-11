@@ -69,9 +69,6 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
     /** @var array<class-string, bool> Whether a subclass keeps the library's own `validate()` and `accepts()`. */
     private static array $stock = [];
 
-    /** @var array<class-string, true> Subclasses whose rules have been checked once. */
-    private static array $checkedRules = [];
-
     protected string $expected_type;
 
     /**
@@ -119,6 +116,9 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
     public static function trusted(array $items = []): static
     {
         $collection = (new \ReflectionClass(static::class))->newInstanceWithoutConstructor();
+        if (empty($collection->expected_type)) {
+            throw new \LogicException('A trusted collection must declare its expected type as a class property default.');
+        }
         $collection->storeUnchecked($items);
         return $collection;
     }
@@ -142,12 +142,16 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
 
         $this->accepted();
 
-        if (!isset(self::$checkedRules[static::class])) {
-            if ($this->item_rules !== [] || $this->array_rules !== []) {
-                Rules::checkDeclarations($this->item_rules, $this->array_rules);
-            }
-            self::$checkedRules[static::class] = true;
+        if ($this->item_rules !== [] || $this->array_rules !== []) {
+            Rules::checkDeclarations($this->item_rules, $this->array_rules);
         }
+    }
+
+    /** Validate the current contents and collection rules, including the contents of a trusted build. */
+    public function validateContents(): void
+    {
+        $this->validateExpectedType();
+        $this->checkAll($this->getArrayCopy());
     }
 
     /**
@@ -507,14 +511,19 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
             Rules::checkItemRules($this->item_rules, $value);
         }
         if ($this->array_rules !== []) {
-            // The list as it would be, so that maxItems and uniqueItems see the new item in place.
-            $items = $this->getArrayCopy();
-            if ($key === null) {
-                $items[] = $value;
+            if (($this->array_rules['uniqueItems'] ?? false) === true) {
+                $items = $this->getArrayCopy();
+                if ($key === null) {
+                    $items[] = $value;
+                } else {
+                    // Replacing an array slot detaches that slot from any existing reference.
+                    $items = array_replace($items, [$key => $value]);
+                }
+                Rules::checkArrayRules($this->array_rules, $items);
             } else {
-                $items[$key] = $value;
+                $count = parent::count() + ($key === null || !parent::offsetExists($key) ? 1 : 0);
+                Rules::checkArrayRules($this->array_rules, $count);
             }
-            Rules::checkArrayRules($this->array_rules, $items);
         }
         parent::offsetSet($key, $value);
     }
@@ -527,8 +536,8 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
      */
     public function offsetUnset(mixed $key): void
     {
-        if (isset($this->array_rules['minItems']) && $this->offsetExists($key)) {
-            Rules::checkArrayRules($this->array_rules, array_slice($this->getArrayCopy(), 1));
+        if (isset($this->array_rules['minItems']) && parent::offsetExists($key)) {
+            Rules::checkArrayRules(['minItems' => $this->array_rules['minItems']], parent::count() - 1);
         }
         parent::offsetUnset($key);
     }

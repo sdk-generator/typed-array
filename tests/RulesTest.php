@@ -67,8 +67,156 @@ final class UniqueCallablesArray extends TypedArray
     protected array $array_rules = ['uniqueItems' => true];
 }
 
+final class UniqueIntegerArray extends IntegerArray
+{
+    protected array $array_rules = ['uniqueItems' => true];
+}
+
+final class IntegralFloatArray extends \TypedArray\FloatArray
+{
+    protected array $item_rules = ['multipleOf' => 1.0];
+}
+
+final class DecimalStepArray extends \TypedArray\FloatArray
+{
+    protected array $item_rules = ['multipleOf' => 0.00001];
+}
+
+final class CountOnlyArray extends StringArray
+{
+    protected array $array_rules = ['maxItems' => 2];
+
+    public function getArrayCopy(): array
+    {
+        throw new LogicException('A count-only write must not copy the existing array.');
+    }
+}
+
+final class RulesFromConstructorArray extends StringArray
+{
+    public function __construct(array $rules, array $items = [])
+    {
+        $this->item_rules = $rules;
+        parent::__construct($items);
+    }
+}
+
+/** @extends TypedArray<int> */
+final class RulesConstructorTypeArray extends TypedArray
+{
+    public function __construct(array $items = [])
+    {
+        $this->expected_type = 'int';
+        parent::__construct($items);
+    }
+}
+
 final class RulesTest extends TestCase
 {
+
+    public function testRejectedReplacementLeavesReferencedSlotUnchanged(): void
+    {
+        $referenced = 'first';
+        $tags = new TagsArray([&$referenced, 'beta']);
+
+        try {
+            $tags[0] = 'beta';
+            self::fail('Expected duplicate rejection.');
+        } catch (RuleViolation) {
+            self::assertSame('first', $referenced);
+            self::assertSame(['first', 'beta'], $tags->toArray());
+        }
+    }
+
+    public function testUniqueItemsKeepsDistinctLargeIntegers(): void
+    {
+        if (PHP_INT_SIZE < 8) {
+            self::markTestSkipped('This example requires 64-bit integers.');
+        }
+        $first = 9007199254740992;
+        $second = 9007199254740993;
+        self::assertSame([$first, $second], (new UniqueIntegerArray([$first, $second]))->toArray());
+
+        $this->expectException(RuleViolation::class);
+        new UniqueIntegerArray([$second, $second]);
+    }
+
+    public function testUniqueItemsUsesJsonEqualityForNestedValues(): void
+    {
+        $first = (object) ['nested' => (object) ['a' => [1, 2], 'b' => true], 'id' => 7];
+        $orderDiffers = (object) ['nested' => (object) ['a' => [2, 1], 'b' => true], 'id' => 7];
+        self::assertCount(2, new UniqueObjectsArray([$first, $orderDiffers]));
+
+        $equivalent = (object) ['id' => 7.0, 'nested' => (object) ['b' => true, 'a' => [1.0, 2.0]]];
+        $this->expectException(RuleViolation::class);
+        new UniqueObjectsArray([$first, $equivalent]);
+    }
+
+    public function testUnsetCanRemoveTheDuplicateAtASpecificOffset(): void
+    {
+        $first = (object) ['id' => 1];
+        $second = (object) ['id' => 2];
+        $third = (object) ['id' => 3];
+        $list = new class (['a' => $first, 'b' => $second, 'c' => $third]) extends TypedArray {
+            protected string $expected_type = 'object';
+            protected array $array_rules = ['minItems' => 1, 'uniqueItems' => true];
+        };
+
+        $third->id = 2;
+        unset($list['c']);
+        self::assertSame(['a' => $first, 'b' => $second], $list->toArray());
+        $list->validateContents();
+    }
+
+    public function testEachInstanceChecksTheRulesSetByItsConstructor(): void
+    {
+        self::assertCount(1, new RulesFromConstructorArray([], ['ok']));
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("Unknown rule 'maxLenght'");
+        new RulesFromConstructorArray(['maxLenght' => 2], ['abc']);
+    }
+
+    public function testTrustedRejectsAnUninitializedType(): void
+    {
+        self::assertSame([1], (new RulesConstructorTypeArray([1]))->toArray());
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('must declare its expected type');
+        RulesConstructorTypeArray::trusted([1]);
+    }
+
+    public function testCountRulesAllowAppendAndReplacementWithoutCopying(): void
+    {
+        $array = new CountOnlyArray(['first']);
+        $array->append('second');
+        $array[1] = 'replacement';
+        self::assertCount(2, $array);
+        self::assertSame('replacement', $array[1]);
+
+        $this->expectException(RuleViolation::class);
+        $array->append('third');
+    }
+
+    public function testMultipleOfRetainsValidDecimalValuesAndRejectsFractionalQuotients(): void
+    {
+        self::assertCount(2, new DecimalStepArray([392.4, -0.00003]));
+        self::assertCount(2, new IntegralFloatArray([1000000000000000.0, -2.0]));
+        foreach ([1000000000000000.25, 0.0000000005] as $fraction) {
+            try {
+                new IntegralFloatArray([$fraction]);
+                self::fail('Expected RuleViolation for ' . var_export($fraction, true));
+            } catch (RuleViolation $e) {
+                self::assertStringContainsString('multipleOf', $e->getMessage());
+            }
+        }
+    }
+
+    public function testExplicitValidationChecksTrustedContents(): void
+    {
+        $tags = TagsArray::trusted(['BAD']);
+        $this->expectException(RuleViolation::class);
+        $tags->validateContents();
+    }
+
     public function testMultipleOfAllowsForFloatRounding(): void
     {
         self::assertCount(2, new TenthsArray([0.3, 2.7]));
