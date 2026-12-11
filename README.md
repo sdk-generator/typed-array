@@ -1,11 +1,13 @@
 # PHP Typed Array
 
-[![CI](https://github.com/sdk-generator/typed-array/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/sdk-generator/typed-array/actions/workflows/ci.yml)
+[![CI](https://github.com/sdk-generator/typed-array/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sdk-generator/typed-array/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/sdk-generator/typed-array)](https://packagist.org/packages/sdk-generator/typed-array)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 
 ArrayObject-based typed collections for PHP 8+, validating construction and explicit writes. Native SPL iterator writes and `foreach` by reference can change the stored type without validation; see the [runtime validation contract](docs/compatibility.md).
+
+The type-only examples run on the published 1.4.1 package. The rules and trusted-build examples use the 1.5.0 candidate checkout. [Changelog](CHANGELOG.md)
 
 ## Declaring a type
 
@@ -14,11 +16,19 @@ Extend `TypedArray\TypedArray` and set `$expected_type`, or create one without a
 ```php
 use TypedArray\{TypedArray, IntegerArray, GenericArray};
 
-class UserArray extends TypedArray { protected string $expected_type = User::class; }
+final class User
+{
+    public function __construct(public int $id) {}
+}
+
+final class UserArray extends TypedArray
+{
+    protected string $expected_type = User::class;
+}
 
 $ids   = new IntegerArray([1, 2]);                // ready-made classes for each basic type
 $mixed = new GenericArray('int|string', [1, 'a']);
-$users = TypedArray::of(User::class, [$ada]);     // the same, as a factory
+$users = TypedArray::of(User::class, [new User(1)]);
 ```
 
 `int|string`, `User|null` and `?int` are accepted, as are `int`, `float`, `bool`, `callable`, `iterable` and `mixed` besides the names `gettype()` uses. Details and the full table: [docs/types.md](docs/types.md).
@@ -39,35 +49,54 @@ $ids->accepts('x');                           // false, never throws
 
 `filter()` returns a collection of the same class and type, keys preserved; `map()` returns a plain array because its results need not be of the declared type.
 
+## Rules besides the type
+
+The 1.5.0 candidate lets you declare rules for individual items and for the collection.
+
+```php
+use TypedArray\StringArray;
+
+final class TagsArray extends StringArray
+{
+    protected array $item_rules = ['maxLength' => 50, 'pattern' => '^[a-z-]+$'];
+    protected array $array_rules = ['maxItems' => 10, 'uniqueItems' => true];
+}
+
+$tags = new TagsArray(['php', 'typed-array']);
+$tags->append('arrays');
+// $tags[] = 'Not A Tag'; // RuleViolation for the pattern.
+```
+
+A wrong type throws `TypeError`. A broken rule throws `TypedArray\RuleViolation`, which extends `ValueError`. Use `validateContents()` to explicitly check the stored items and rules. [Rules and examples](docs/rules.md)
+
+## Building from items already checked
+
+The 1.5.0 candidate provides `trusted()` for an application or decoder that has already checked the item types and applicable rules. Give the subclass a default `$expected_type` and default rules on its properties because this factory skips its constructor and payload checks. With the `TagsArray` above, the following fixture contains only known, valid tags.
+
+```php
+$checkedTags = ['php', 'typed-array'];
+$tags = TagsArray::trusted($checkedTags);
+$tags->append('arrays');
+$tags->validateContents();
+```
+
+Later explicit writes still run the usual checks. For ordinary input, pass the values to the constructor. [Trusted builds](docs/rules.md#trusted-builds)
+
 ## Installation
 
 ### Composer
 
-To install the library, execute the following code:
+Install the current published package with Composer.
 
-    composer require sdk-generator/typed-array
+```sh
+composer require sdk-generator/typed-array
+```
+
+Pin `sdk-generator/typed-array:1.4.1` to reproduce the type-only examples against that release. To try the candidate rules examples, run `composer install` in the candidate checkout and require its `vendor/autoload.php` in the example file.
 
 ### Manual
 
-Download the library from https://github.com/sdk-generator/typed-array
-
-Include all the files from the "installation path/src"
-
-    function autoload($path) {
-        $items = glob($path . DIRECTORY_SEPARATOR . "*");
-    
-        foreach($items as $item) {
-            $isPhp = pathinfo($item) ["extension"] === "php";
-
-            if (is_file($item) && $isPhp) {
-                require_once $item;
-            } elseif (is_dir($item)) {
-                autoload($item);
-            }
-        }
-    }
-    
-    autoload($installation_path . DIRECTORY_SEPARATOR . 'src');
+Install a tagged checkout for stable use. If your application uses its own autoloader, map the `TypedArray\` namespace to that checkout's `src/` directory. Load its classes on demand. [Release tags](https://github.com/sdk-generator/typed-array/releases)
 
 ## Examples of Usage
 Are you sick of typing your arrays with comments that are working in your IDEs, but your code still allows mixed values?
@@ -187,16 +216,19 @@ $invalidUserArray = new UserArray([
 
 ### Handle Exceptions
 
-When a value doesn't meet the validation rules, an exception is thrown. You can handle it as follows:
+A value with the wrong type throws `TypeError` on every supported version.
 
 ```php
-<?php
+$ids = new \TypedArray\IntegerArray([1]);
+
 try {
-    $intArray[] = "Invalid Value";
-} catch (TypeError $TypeError) {
-    echo "Caught exception: " . $TypeError->getMessage(); // Validation error message
+    $ids[] = 'two';
+} catch (TypeError $error) {
+    echo $error->getMessage();
 }
 ```
+
+The candidate also reports a broken collection rule with `TypedArray\RuleViolation`. [Handling rule errors](docs/rules.md#errors)
 
 ## License
 
@@ -204,9 +236,7 @@ Released under the [MIT License](LICENSE). Copyright (c) 2024-2026 David Moreno 
 
 ## Contributing and maintenance
 
-Contributions and bug reports are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the branching workflow, compatibility expectations, and local checks.
-
-The stable Composer package is currently `sdk-generator/typed-array`. The `master` branch and Git version tags are used for stable releases; `develop` is used for ongoing development. Automated PHPUnit tests and continuous integration are configured on `develop`. A manual release workflow is staged on `develop`; production publication requires branch protections, a protected release environment and explicit approval.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for compatibility expectations and local checks. Stable releases use immutable Git tags from `master`. The manual release workflow verifies the package before creating a tag and a GitHub Release. [Maintainer release process](docs/releasing.md)
 
 ## Tests and continuous integration
 
@@ -217,13 +247,14 @@ composer install
 composer test
 ```
 
-The [CI workflow](.github/workflows/ci.yml) validates Composer metadata, checks PHP syntax, and runs PHPUnit on PHP 8.0 through 8.6 for pushes and pull requests targeting `develop` or `master`.
+The [CI workflow](.github/workflows/ci.yml) validates Composer metadata, checks PHP syntax, and runs PHPUnit on PHP 8.0 through 8.6 for pushes and pull requests targeting `master`.
 
 The [KnownLimitationsTest.php](tests/KnownLimitationsTest.php) suite documents the intentionally writable SPL paths with executable tests: `getIterator()`, external `ArrayIterator` wrappers, and `foreach` by reference. The [runtime validation contract](docs/compatibility.md) defines exactly which writes are checked.
 
 ## More documentation
 
 - [Typed SDK object collections](docs/custom-types.md)
+- [Rules besides the type, and trusted builds](docs/rules.md)
 - [Compatibility and type-safety limits](docs/compatibility.md)
 - [Maintainer release process](docs/releasing.md)
 - [Security policy](SECURITY.md)

@@ -13,7 +13,7 @@ For these operations, incompatible values throw `TypeError`. The library uses PH
 TypedArray extends `ArrayObject` for compatibility with native SPL collections. Some writes act directly on inherited native storage instead of invoking `TypedArray::offsetSet()` or `TypedArray::append()`:
 
 - `$collection->getIterator()[0] = $value` (writable iterator returned by `getIterator()`).
-- `(new \\ArrayIterator($collection))[0] = $value` (external writable iterator). PHP 8.6 deprecates passing an object to `ArrayIterator` for this reason.
+- `(new \ArrayIterator($collection))[0] = $value` (external writable iterator). PHP 8.6 deprecates passing an object to `ArrayIterator` for this reason.
 - `foreach ($collection as &$value) { ... }` (assignment through a reference).
 
 These operations can change an element to a different type without throwing `TypeError`. They are deliberate native SPL interoperability behavior for the compatible 1.x API, not failed expectations in the test suite. The three paths are covered by executable tests in `tests/KnownLimitationsTest.php`.
@@ -21,7 +21,7 @@ These operations can change an element to a different type without throwing `Typ
 For example:
 
 ```php
-$numbers = new \\TypedArray\\IntegerArray([1, 2]);
+$numbers = new \TypedArray\IntegerArray([1, 2]);
 
 foreach ($numbers as &$number) {
     $number = 'changed';
@@ -42,4 +42,4 @@ A stronger invariant for all native mutation paths would require a separate desi
 
 ## Backward compatibility
 
-Published Composer users currently depend on `sdk-generator/typed-array` (stable tag `1.0.2`). Breaking changes require a new major version and migration guide. Development commits must not silently change existing stable releases.
+The published type-only examples use `sdk-generator/typed-array` 1.4.1. The rules and trusted-build examples use the 1.5.0 candidate. Breaking changes require a new major version and a migration guide. [Published versions](https://packagist.org/packages/sdk-generator/typed-array)

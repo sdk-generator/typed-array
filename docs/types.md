@@ -11,13 +11,13 @@
 | `int|string`, `User|null` | any member of the union |
 | `?int` | the type or `null` |
 
-Values are never converted: `1` is not accepted as a `float`. The declaration is checked when the array is created; an unknown name throws a `TypeError`. The same check runs on the constructor, `append()`, `[]`, `exchangeArray()` and unserialization, and `accepts($value)` tells whether a value would pass without throwing.
+Values are never converted: `1` is not accepted as a `float`. The declaration is checked when the array is created; an unknown name throws a `TypeError`. The same check runs on the constructor, `append()`, `[]`, `exchangeArray()` and unserialization, and `accepts($value)` tells whether the declared item type accepts a value. When a collection declares rules, a checked write also enforces them. [Rules and exceptions](rules.md)
 
 ## Without a subclass
 
 ```php
 $ids = new \TypedArray\GenericArray('int|string', [1, 'a']);
-$users = \TypedArray\TypedArray::of(User::class, [$ada]);
+$users = \TypedArray\TypedArray::of(stdClass::class, [(object) ['id' => 1]]);
 ```
 
 ## As a plain array

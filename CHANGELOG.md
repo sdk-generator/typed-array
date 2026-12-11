@@ -2,7 +2,23 @@
 
 All notable changes will be documented here. Version numbering follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] — 2026-12-11
+
+### Added
+- **Rules besides the type.** `$item_rules` (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) and `$array_rules` (`minItems`, `maxItems`, `uniqueItems`), with the meaning they have in JSON Schema. They are checked wherever the type is, plus `minItems` on `unset()`. An unknown rule or a wrong argument is a `LogicException`. See [docs/rules.md](docs/rules.md).
+- `TypedArray\RuleViolation`, a `ValueError`, for a value of the right type that breaks a rule. A wrong type is still a `TypeError`.
+- `TypedArray::trusted($items)` builds a collection without checking its items, for items already checked (such as those a decoder has just built). Later writes are checked as usual. `GenericArray::trusted()` is refused, because its type comes from the constructor.
+- `validateContents()` explicitly validates the current items and collection rules, including after a trusted build.
+
+### Fixed
+
+- Rejected writes preserve stored values and input references. Count-only writes check the number of items without copying the collection.
+- Uniqueness compares JSON values recursively and keeps distinct 64-bit integers distinct. Decimal `multipleOf` checks use the value's shortest round-trip representation.
+- Checked construction validates each instance's rule declarations. Trusted builds require a type declared as a class property default.
+
+### Performance
+
+- Collections load the rule checks on demand.
 
 ## [1.4.1] — 2026-12-08
 
@@ -13,7 +29,7 @@ All notable changes will be documented here. Version numbering follows [Semantic
 ## [1.4.0] — 2026-12-03
 
 ### Changed
-- **New package name: `sdk-generator/typed-array`.** The repository moved to the [sdk-generator](https://github.com/sdk-generator) organization as `typed-array`. Install it with `composer require sdk-generator/typed-array`; the package declares `replace: typedarray/typedarray`, so code that required the old name keeps resolving. `typedarray/typedarray` is abandoned in favour of the new name. The namespace (`TypedArray\\`) and the code are unchanged.
+- **New package name: `sdk-generator/typed-array`.** The repository moved to the [sdk-generator](https://github.com/sdk-generator) organization as `typed-array`. Install it with `composer require sdk-generator/typed-array`. It can replace `typedarray/typedarray` at the same version. The old package is abandoned in favour of the new name. Both packages use the `TypedArray` namespace.
 
 ## [1.3.1] — 2026-11-24
 
@@ -25,7 +41,7 @@ All notable changes will be documented here. Version numbering follows [Semantic
 
 ### Changed
 - `append()` checked each value twice (it validated, then `ArrayObject::append()` called `offsetSet()`, which validates again). It now goes through `offsetSet()` once: about 30 % less per call.
-- Building a collection, `exchangeArray()` and unserialization check the whole list in one tight loop chosen from the declaration, instead of one method call per item: about 25× faster for 100 integers and 40× for 10,000, close to a hand-written `is_int` loop. Same rules, same error messages; a subclass that overrides `validate()` or `accepts()` is still asked about every item. `tools/bench.php` reproduces the numbers.
+- Building a collection, `exchangeArray()` and unserialization check the whole list in one tight loop chosen from the declaration, instead of one method call per item: about 25× faster for 100 integers and 40× for 10,000 in the original benchmark, close to a hand-written `is_int` loop. Same rules, same error messages; a subclass that overrides `validate()` or `accepts()` is still asked about every item. See the [benchmark and reproduction instructions](https://github.com/sdk-generator/sdk-benchmark/tree/main/typed-array).
 
 ### Added
 - Union and nullable types in `$expected_type` (`int|string`, `User|null`, `?int`), the names `int`, `float`, `bool`, `callable`, `iterable`, `mixed`, `false` and `true`, `GenericArray`, `TypedArray::of()`, `accepts()`, `getExpectedType()` and `toArray()`. All additive: existing declarations behave as before. See `docs/types.md`.

@@ -7,7 +7,7 @@ use TypedArray\TypedArray;
 
 class User
 {
-    public function __construct(public readonly int $id) {}
+    public function __construct(public int $id) {}
 }
 
 /** @extends TypedArray<User> */
@@ -26,6 +26,8 @@ The PHPDoc `@extends TypedArray<User>` annotation is for PhpStorm/PHPStan and ot
 You can also use an interface:
 
 ```php
+use TypedArray\TypedArray;
+
 interface ResultItem {}
 class SuccessItem implements ResultItem {}
 
