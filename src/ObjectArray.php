@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TypedArray;
 
 class ObjectArray extends TypedArray
 {
-    protected string $expected_type = 'object';
+    protected object $type;
 }

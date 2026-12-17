@@ -1,161 +1,79 @@
-# Simple Typed Array
+# TypedArray for PHP
 
-Simple abstract class for typed Arrays with a set of classes for the different basic types.
+Give a collection a name and declare the type of its values once. Keep the familiar `[]` syntax, string or integer keys and `foreach`. PHP rejects an incompatible value with a `TypeError` at the write that introduced it.
 
-## Installation
-
-### Composer
-
-To install the library, execute the following code:
-
-    composer require typedarray/typedarray
-
-### Manual
-
-Download the library from https://github.com/dmorenof/TypedArray
-
-Include all the files from the "installation path/src"
-
-    function autoload($path) {
-        $items = glob($path . DIRECTORY_SEPARATOR . "*");
-    
-        foreach($items as $item) {
-            $isPhp = pathinfo($item) ["extension"] === "php";
-
-            if (is_file($item) && $isPhp) {
-                require_once $item;
-            } elseif (is_dir($item)) {
-                autoload($item);
-            }
-        }
-    }
-    
-    autoload($installation_path . DIRECTORY_SEPARATOR . 'src');
-
-## Examples of Usage
-Are you sick of typing your arrays with comments that are working in your IDEs, but your code still allows mixed values?
-
-Here are some examples demonstrating how to use the library:
-
-### Define a Custom Typed Array
-
-Here is a simple solution to this problem.
-
-Instead of typing your arrays like:
+**2.0 development branch · PHP 8.0+ · No third-party runtime dependencies.** For the published 1.x API, see the [1.5.0 README](https://github.com/sdk-generator/typed-array/blob/1.5.0/README.md).
 
 ```php
-/* @var int[] */
-$my_int_array = [];
+use TypedArray\TypedArray;
+
+final class IdArray extends TypedArray
+{
+    protected int|string $type;
+}
+
+$ids = new IdArray(['local' => 42]);
+$ids['remote'] = 'usr_93';
+
+try {
+    $ids[] = false;
+} catch (TypeError $error) {
+    echo json_encode($ids, JSON_THROW_ON_ERROR);
+    // {"local":42,"remote":"usr_93"}
+}
 ```
 
-You can select a default typed array. For example:
+`$type` describes **each value**. Keys follow PHP's array rules. Declare the property without a default. A subclass that omits it accepts any value.
+
+> **Upgrading from 1.x?** Replace `$expected_type` before relying on type checks. A class that declares only the old property will accept any value. See the [migration guide](docs/migration.md).
+
+## Try this branch
+
+From this checkout, run `composer install --no-dev` and load `vendor/autoload.php` in your script. To work on the library, use `composer install` with development dependencies. The [Packagist package](https://packagist.org/packages/sdk-generator/typed-array) has the Composer name `sdk-generator/typed-array`. An unversioned install from Packagist does not select this local checkout.
+
+## Use a built-in collection
 
 ```php
-<?php
 use TypedArray\IntegerArray;
 
-$intArray = new IntegerArray();
-$intArray[] = 10; // Valid
-$intArray[] = 20; // Valid
-// $intArray[] = "Hello"; // This will throw a TypeError
+$counts = new IntegerArray(['open' => 2]);
+$counts['closed'] = 5;
+
+foreach ($counts as $state => $count) {
+    echo "$state = $count\n";
+}
+
+$total = array_sum($counts->getArrayCopy()); // 7
 ```
 
-Default valid types are:
-- TypedArray\ArrayArray 
-- TypedArray\BooleanArray
-- TypedArray\DoubleArray
-- TypedArray\IntegerArray
-- TypedArray\ObjectArray
-- TypedArray\ResourceArray
-- TypedArray\StringArray
+| Collection | Accepted values |
+| --- | --- |
+| `IntegerArray` | `int` |
+| `DoubleArray` | `float` and integers accepted by PHP for a float property |
+| `StringArray` | `string` |
+| `BooleanArray` | `bool` |
+| `ArrayArray` | `array` |
+| `ObjectArray` | Any object |
 
-## Working With Class Typed Arrays
+Use a [custom collection](docs/custom-types.md) for a specific class or interface. For nullable values and unions, see [type declarations](docs/types.md).
 
-You can also create a typed array that accepts only objects of a specific class type.
-
-Extend from TypedArray\TypedArray and pass the class::name to the protected property expected type. For example:
+## Replace a batch
 
 ```php
-<?php
-use TypedArray\TypedArray;
-use Examples\MyCustomClass; // Assuming this class is defined elsewhere in your project
+use TypedArray\StringArray;
 
-class MyCustomClassArray extends TypedArray {
-    protected string $expected_type = MyCustomClass::class;
-}
+$labels = new StringArray(['draft']);
+$previous = $labels->exchangeArray(['published', 'archived']);
 
-/* @var MyCustomClass[] */
-$objectArray = new MyCustomClassArray();
-$object1 = new MyCustomClass();
-$object2 = new MyCustomClass();
-
-$objectArray[] = $object1; // Valid
-$objectArray[] = $object2; // Valid
-// $objectArray[] = new SomeOtherClass(); // This will throw a TypeError
-```
-
-Also works with extended classes
-```php
-<?php
-
-class User
-{
-    public string $name;
-    public string $email;
-
-    public function __construct(string $name, string $email)
-    {
-        $this->name = $name;
-        $this->email = $email;
-    }
-}
-
-class InvalidClass
-{
-}
-
-class AdminUser extends User
-{
-}
-
-class UserArray extends TypedArray
-{
-    protected string $expected_type = User::class;
-}
-
-// Example of usage without keys
-$userArray = new UserArray([
-    new User('John Doe', 'john@example.com'),
-    new User('Jane Smith', 'jane@example.com'),
-    new AdminUser('Admin User', 'admin@example.com'),
-]);
-
-$userArray[] = new User('Alice Johnson', 'alice@example.com');
-
-// Example of usage with keys
-$keyedUserArray = new UserArray([
-    'admin' => new AdminUser('Admin User', 'admin@example.com'),
-    'editor' => new User('Editor User', 'editor@example.com'),
-]);
-
-$keyedUserArray['viewer'] = new User('Viewer User', 'viewer@example.com');
-
-// Example of invalid value
-$invalidUserArray = new UserArray([
-    'invalid-value', // This will throw a TypeError
-    new InvalidClass(), // This will throw a TypeError 
-]);
-```
-
-### Handle Exceptions
-
-When a value doesn't meet the validation rules, an exception is thrown. You can handle it as follows:
-
-```php
-<?php
 try {
-    $intArray[] = "Invalid Value";
-} catch (TypeError $TypeError) {
-    echo "Caught exception: " . $TypeError->getMessage(); // Validation error message
+    $labels->exchangeArray(['pending', 3]);
+} catch (TypeError $error) {
+    echo implode(', ', $labels->getArrayCopy()); // published, archived
 }
 ```
+
+The constructor and `exchangeArray()` check the batch before installing it. A successful exchange returns the previous items. Single writes through `[]`, keyed assignment, `append()` and `offsetSet()` check the incoming value before it enters the collection.
+
+TypedArray extends `ArrayObject`. Use `getArrayCopy()` with functions that take a PHP array. Writes through references or native iterators can bypass checks. See [storage, JSON and limitations](docs/compatibility.md).
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

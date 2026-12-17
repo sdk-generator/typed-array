@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TypedArray;
 
 class DoubleArray extends TypedArray
 {
-    protected string $expected_type = 'double';
+    protected float $type;
 }
