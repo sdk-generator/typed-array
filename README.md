@@ -57,6 +57,30 @@ $total = array_sum($counts->getArrayCopy()); // 7
 
 Use a [custom collection](docs/custom-types.md) for a specific class or interface. For nullable values and unions, see [type declarations](docs/types.md).
 
+## Choose the JSON shape
+
+Extend `TypedArray` for PHP's usual JSON encoding. If your API always expects a list or an object, choose the base class that matches its contract.
+
+```php
+use TypedArray\{IntegerArray, TypedCollection, TypedMap};
+
+final class Scores extends TypedCollection
+{
+    protected int $type;
+}
+
+final class ScoresById extends TypedMap
+{
+    protected int $type;
+}
+
+echo json_encode(new IntegerArray([2 => 10])); // {"2":10}
+echo json_encode(new Scores([2 => 10]));       // [10]
+echo json_encode(new ScoresById([10]));        // {"0":10}
+```
+
+All three keep the original keys in PHP. An empty `Scores` encodes as `[]` and an empty `ScoresById` as `{}`. See [JSON and keys](docs/compatibility.md#json-and-keys).
+
 ## Replace a batch
 
 ```php

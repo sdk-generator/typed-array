@@ -32,6 +32,15 @@ final class SerializationTest extends TestCase
         self::assertSame('{"first":"one","second":"two"}', json_encode($keyed, JSON_THROW_ON_ERROR));
     }
 
+    public function testJsonPreservesNumericKeysAfterUnset(): void
+    {
+        $phones = new IntegerArray([101, 102, 103]);
+        unset($phones[1]);
+
+        self::assertSame([0 => 101, 2 => 103], $phones->jsonSerialize());
+        self::assertSame('{"0":101,"2":103}', json_encode($phones, JSON_THROW_ON_ERROR));
+    }
+
     public function testRoundTripPreservesValuesStateAndUnionChecks(): void
     {
         $original = new FixtureLabelledArray(['answer' => 42, 'id' => 'external']);

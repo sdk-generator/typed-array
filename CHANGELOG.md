@@ -4,6 +4,10 @@ All notable changes will be documented here. Version numbering follows [Semantic
 
 ## Unreleased
 
+### Added
+
+- Extend [`TypedCollection` or `TypedMap`](README.md#choose-the-json-shape) to encode a JSON list or object while keeping the original keys in PHP. `TypedArray::jsonSerialize()` now declares `array|object` to support both shapes. Existing collections keep their JSON output.
+
 ### 2.0 breaking changes
 
 - Replace `$expected_type` with a protected native property such as `protected int|string $type;`. Collections that omit `$type` accept any value. Read the [migration guide](docs/migration.md) before upgrading.

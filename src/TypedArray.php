@@ -46,10 +46,10 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
         return parent::exchangeArray((array) $input);
     }
 
-    /** @return mixed[] */
-    public function jsonSerialize(): array
+    /** @return mixed[]|object */
+    public function jsonSerialize(): array|object
     {
-        return (array)$this;
+        return (array) $this;
     }
 
     public function __toString(): string

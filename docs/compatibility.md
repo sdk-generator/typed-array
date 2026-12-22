@@ -19,16 +19,31 @@ A type mismatch throws `TypeError`. Failed replacements keep the old contents. T
 ## JSON and keys
 
 ```php
-use TypedArray\StringArray;
+use TypedArray\TypedCollection;
 
-$colors = new StringArray(['red', 'green', 'blue']);
+final class Colors extends TypedCollection
+{
+    protected string $type;
+}
+
+$colors = new Colors(['red', 'green', 'blue']);
 unset($colors[1]);
 
-echo json_encode($colors, JSON_THROW_ON_ERROR);                       // {"0":"red","2":"blue"}
-echo json_encode(array_values($colors->getArrayCopy()), JSON_THROW_ON_ERROR); // ["red","blue"]
+echo json_encode($colors, JSON_THROW_ON_ERROR); // ["red","blue"]
+echo $colors[2];                               // blue
 ```
 
-With the default flags, `json_encode()` preserves PHP array keys. To send a JSON list after removing entries, reindex a copy with `array_values()`. A string cast returns the collection's class name.
+With the default `json_encode()` flags, each collection chooses its own shape, including when nested.
+
+| Base class | Empty | `[10, 20]` | `[2 => 10]` | `['home' => 10]` |
+| --- | --- | --- | --- | --- |
+| `TypedArray` | `[]` | `[10,20]` | `{"2":10}` | `{"home":10}` |
+| `TypedCollection` | `[]` | `[10,20]` | `[10]` | `[10]` |
+| `TypedMap` | `{}` | `{"0":10,"1":20}` | `{"2":10}` | `{"home":10}` |
+
+`TypedCollection` emits values in iteration order. `TypedMap` emits every key as a JSON property name. Indexing, iteration and casting to a PHP array keep the stored keys in both classes. A string cast returns the collection's class name.
+
+If a serializer has already converted nested items, it can pass the resulting array to `$collection->jsonSerialize($prepared)` on `TypedCollection` or `TypedMap`. This applies only the JSON shape. The prepared values are neither stored nor type-checked.
 
 ## Paths that bypass the check
 
