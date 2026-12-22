@@ -28,18 +28,25 @@ final class TypedArrayTest extends TestCase
     public function testExchangeReturnsPreviousItemsAndKeepsTypeChecks(): void
     {
         $numbers = new IntegerArray([1]);
-        self::assertSame([1], $numbers->exchangeArray(['new' => 2]));
-        self::assertSame(['new' => 2], $numbers->getArrayCopy());
+        $replacement = new IntegerArray(['new' => 2, 8 => 3]);
+        self::assertSame([1], $numbers->exchangeArray($replacement));
+
+        $replacement['new'] = 4;
+        self::assertSame(['new' => 2, 8 => 3], $numbers->getArrayCopy());
 
         $this->expectException(TypeError::class);
         $numbers->append('wrong');
     }
 
-    public function testInvalidObjectPropertiesCannotReplaceTheContents(): void
+    public function testExchangeRejectsAnythingExceptTheSameConcreteClass(): void
     {
         $items = new IntegerArray([42]);
-        self::assertTypeError(static fn () => $items->exchangeArray((object) ['a' => 1, 'b' => '2']));
-        self::assertSame([42], $items->getArrayCopy());
+        $subclass = new class([1]) extends IntegerArray {};
+
+        foreach ([[1, 2], new StringArray(), $subclass, new \ArrayIterator([1]), (object) ['a' => 1]] as $input) {
+            self::assertTypeError(static fn () => $items->exchangeArray($input), IntegerArray::class);
+            self::assertSame([42], $items->getArrayCopy());
+        }
     }
 
     public function testValidValuesKeepTheirTypeAndIdentity(): void
@@ -113,13 +120,13 @@ final class TypedArrayTest extends TestCase
         self::assertSame(['first' => 1, 42 => 5, '01' => 4, 43 => 6], $items->getArrayCopy());
     }
 
-    private static function assertTypeError(callable $write): void
+    private static function assertTypeError(callable $write, string $expected = '::$type'): void
     {
         try {
             $write();
             self::fail('Expected PHP to reject the item.');
         } catch (TypeError $error) {
-            self::assertStringContainsString('::$type', $error->getMessage());
+            self::assertStringContainsString($expected, $error->getMessage());
         }
     }
 }

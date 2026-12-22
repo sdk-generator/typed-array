@@ -13,8 +13,14 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
     /** @param mixed[] $items */
     public function __construct(array $items = [])
     {
-        if ($items) {
-            $this->checkItems($items);
+        if ($items && \property_exists($this, 'type')) {
+            try {
+                foreach ($items as $this->type) {
+                    // PHP checks the property type on each assignment.
+                }
+            } finally {
+                unset($this->type);
+            }
         }
 
         parent::__construct($items);
@@ -33,24 +39,11 @@ abstract class TypedArray extends ArrayObject implements JsonSerializable
     /** @return mixed[] */
     public function exchangeArray($input): array
     {
-        $this->checkItems(\is_iterable($input) ? $input : \get_object_vars($input));
-        return parent::exchangeArray($input);
-    }
-
-    /** @param iterable<mixed> $items */
-    private function checkItems(iterable $items): void
-    {
-        if (!\property_exists($this, 'type')) {
-            return;
+        if (!\is_object($input) || $input::class !== static::class) {
+            throw new \TypeError('Expected ' . static::class . ', got ' . \get_debug_type($input));
         }
 
-        try {
-            foreach ($items as $this->type) {
-                // PHP checks the property type on each assignment.
-            }
-        } finally {
-            unset($this->type);
-        }
+        return parent::exchangeArray((array) $input);
     }
 
     /** @return mixed[] */

@@ -1,6 +1,6 @@
 # Declaring item types
 
-Declare one protected instance property named `$type` in a subclass of `TypedArray\TypedArray`. Use an ordinary writable property with a native PHP type and no initializer. PHP checks assignments to that property. The collection clears the temporary value after each write or batch, even when a batch fails.
+Declare one protected instance property named `$type` in a subclass of `TypedArray\TypedArray`. Use an ordinary writable property with a native PHP type and no initializer. PHP checks assignments to that property. The collection clears the temporary value after a single write or a constructor batch, even when construction fails.
 
 ## Nullable values and unions
 

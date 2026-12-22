@@ -9,12 +9,12 @@ TypedArray is a mutable `ArrayObject`. It supports PHP 8.0 and later. The item d
 | `new IdArray($items)` | Checks each value before installing the array. |
 | `$ids[] = $value`, `$ids[$key] = $value`, `offsetSet()` | Checks the new value before changing storage. |
 | `append()` | Inherited from `ArrayObject`. It delegates to `offsetSet()`, so the value is checked once. |
-| `exchangeArray($items)` | Checks the incoming batch first. On success it replaces the contents and returns the previous items. |
+| `exchangeArray($items)` | Requires the exact same collection class. Replaces the contents and returns the previous items as a native array. |
 | `unset($ids[$key])` | Removes the entry. No minimum size is enforced. |
 
 A type mismatch throws `TypeError`. Failed replacements keep the old contents. The temporary property releases the last checked item even if an exception interrupts the batch. A collection without a declared `$type` accepts any value.
 
-Use arrays as input to `exchangeArray()`. Passing an object can leave the collection backed by that same mutable object. PHP 8.6 deprecates object-backed storage. The inherited `ARRAY_AS_PROPS` flag is unsupported. Use `$ids['name']` for a named entry.
+`exchangeArray()` rejects native arrays, other collection classes and subclasses of the receiving class. It takes the replacement’s array contents without rechecking each item. Later writes to the source collection do not replace entries in the destination. Existing references and nested objects may still be shared. An invalid item introduced through an unchecked path can therefore be transferred. The inherited `ARRAY_AS_PROPS` flag is unsupported. Use `$ids['name']` for a named entry.
 
 ## JSON and keys
 

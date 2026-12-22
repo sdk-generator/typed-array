@@ -9,11 +9,13 @@ use TypedArray\DoubleArray;
 use TypedArray\ObjectArray;
 use TypedArray\TypedArray;
 
+final class UntypedArray extends TypedArray {}
+
 final class OptionalTypeTest extends TestCase
 {
     public function testOmittingTypeAcceptsAnyValueWithoutCreatingAProperty(): void
     {
-        $items = new class(['type' => 2, 42 => null]) extends TypedArray {};
+        $items = new UntypedArray(['type' => 2, 42 => null]);
         $object = new \stdClass();
         $items[] = 'text';
         $items->append($object);
@@ -28,9 +30,9 @@ final class OptionalTypeTest extends TestCase
 
     public function testUntypedExchangeKeepsMixedValuesWithoutCreatingAProperty(): void
     {
-        $items = new class extends TypedArray {};
+        $items = new UntypedArray();
         $values = ['type' => null, 2 => new \stdClass(), 'last' => false];
-        self::assertSame([], $items->exchangeArray($values));
+        self::assertSame([], $items->exchangeArray(new UntypedArray($values)));
         self::assertSame($values, $items->getArrayCopy());
         self::assertFalse(property_exists($items, 'type'));
     }
@@ -55,17 +57,15 @@ final class OptionalTypeTest extends TestCase
         $original = ['saved' => new \stdClass()];
         $items = new ObjectArray($original);
 
-        foreach (['exchangeArray', '__construct'] as $method) {
-            $object = new \stdClass();
-            $reference = \WeakReference::create($object);
-            try {
-                $items->$method([$object, false]);
-                self::fail("Expected $method to reject the batch.");
-            } catch (\TypeError $error) {
-                unset($error, $object);
-                self::assertSame($original, $items->getArrayCopy(), $method);
-                self::assertNull($reference->get(), $method);
-            }
+        $object = new \stdClass();
+        $reference = \WeakReference::create($object);
+        try {
+            $items->__construct([$object, false]);
+            self::fail('Expected the constructor to reject the batch.');
+        } catch (\TypeError $error) {
+            unset($error, $object);
+            self::assertSame($original, $items->getArrayCopy());
+            self::assertNull($reference->get());
         }
     }
 

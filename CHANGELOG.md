@@ -8,7 +8,8 @@ All notable changes will be documented here. Version numbering follows [Semantic
 
 - Replace `$expected_type` with a protected native property such as `protected int|string $type;`. Collections that omit `$type` accept any value. Read the [migration guide](docs/migration.md) before upgrading.
 - Use named subclasses and constructors. The 1.x factories, string-based type lookup, collection rules and convenience methods have been removed. See the [built-in collections](README.md#use-a-built-in-collection) and [object examples](docs/custom-types.md).
-- PHP checks constructor input, explicit writes and `exchangeArray()`. The inherited `append()` delegates to `offsetSet()`. See the [limits of native SPL storage](docs/compatibility.md) for references, iterator writes and restoration.
+- PHP checks constructor input and explicit writes. The inherited `append()` delegates to `offsetSet()`.
+- `exchangeArray()` accepts only the same concrete collection class and trusts its contents. Wrap native arrays in the target class before exchanging. See the [limits of native SPL storage](docs/compatibility.md) for references, iterator writes and restoration.
 
 ### Fixed
 

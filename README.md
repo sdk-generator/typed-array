@@ -63,16 +63,16 @@ Use a [custom collection](docs/custom-types.md) for a specific class or interfac
 use TypedArray\StringArray;
 
 $labels = new StringArray(['draft']);
-$previous = $labels->exchangeArray(['published', 'archived']);
+$previous = $labels->exchangeArray(new StringArray(['published', 'archived']));
 
 try {
-    $labels->exchangeArray(['pending', 3]);
+    $labels->exchangeArray(['pending']); // A native array is rejected.
 } catch (TypeError $error) {
     echo implode(', ', $labels->getArrayCopy()); // published, archived
 }
 ```
 
-The constructor and `exchangeArray()` check the batch before installing it. A successful exchange returns the previous items. Single writes through `[]`, keyed assignment, `append()` and `offsetSet()` check the incoming value before it enters the collection.
+`exchangeArray()` accepts only another instance of the same concrete class. It preserves keys and returns the previous items as a native array. The constructor checks individual values, so the exchange trusts the replacement without checking them again.
 
 TypedArray extends `ArrayObject`. Use `getArrayCopy()` with functions that take a PHP array. Writes through references or native iterators can bypass checks. See [storage, JSON and limitations](docs/compatibility.md).
 

@@ -33,7 +33,7 @@ Use native names such as `int`, `float` and `bool`. Declare `?int` to accept eit
 | `getExpectedType()` and `accepts()` | Declare the type on the class. Where needed, handle `TypeError` at the write boundary. |
 | `validateContents()` | Reconstruct the collection from its current values to check the types again. Apply any additional rules separately. |
 
-If you call `exchangeArray(array: $values)` with a named argument, use `exchangeArray($values)` instead. The parameter is named `$input` in 2.0.
+Replace `$counts->exchangeArray($values)` with `$counts->exchangeArray(new IntegerArray($values))` when `$counts` is an `IntegerArray` and `$values` is a native array. A replacement must have the same concrete class as the receiver. The parameter is named `$input` in 2.0.
 
 ```php
 use TypedArray\IntegerArray;
