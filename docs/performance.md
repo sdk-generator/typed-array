@@ -1,6 +1,6 @@
 # TypedArray performance
 
-The 2.0 development build took **34.5% less time to write 100 existing objects by index** than 1.5.0 in warm PHP with OPcache enabled. It also took **42.7% less time to add 100 integers with `[]`**. Both operations were faster in all 18 paired runs.
+TypedArray 2.0.0 took **34.5% less time to write 100 existing objects by index** than 1.5.0 in warm PHP with OPcache enabled. It also took **42.7% less time to add 100 integers with `[]`**. Both operations were faster in all 18 paired runs.
 
 If you already have the values in a PHP array, pass them to the constructor. In 2.0, building an `IntegerArray` from 100 integers took **0.729 µs** in warm code, compared with **4.963 µs** for 100 individual writes with `[]`. The 1.5.0 constructor still handled that batch faster at **0.484 µs**.
 
@@ -123,7 +123,7 @@ For sparse keys, only `TypedCollection` produces a list. Its JSON omits the keys
 
 ## Method
 
-The 23 December 2026 run compared 1.0.2 (`7240c31`), 1.5.0 (`60aae1d`) and the 2.0 development snapshot (`67819b9`). The results describe this build and environment. Actual timings depend on PHP, hardware and workload.
+The 23 December 2026 run compared 1.0.2 (`7240c31`), 1.5.0 (`60aae1d`) and the 2.0.0 implementation (`67819b9`). The results describe this build and environment. Actual timings depend on PHP, hardware and workload.
 
 - **Environment.** PHP 8.4.28 CLI server in Docker on Linux with JIT disabled. Separate server processes ran with OPcache on and off. The measurement driver and the PHP server used separate logical CPUs.
 - **Timing.** Each scenario ran in 18 blocks with shuffled scenario order. For three-way comparisons, each possible version order ran three times. Times come from `hrtime(true)`. The percentages above are medians of the changes within each paired block, so they can differ from ratios of column medians.

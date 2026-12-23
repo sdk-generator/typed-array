@@ -1,6 +1,6 @@
 # Moving from TypedArray 1.x to 2.0
 
-This guide covers the 2.0 development branch. Keep consumers on their compatible 1.x release until their collection classes and call sites have been migrated. The Composer package name `sdk-generator/typed-array` and the `TypedArray\` namespace stay the same.
+Keep consumers on their compatible 1.x release until their collection classes and call sites have been migrated. The Composer package name `sdk-generator/typed-array` and the `TypedArray\` namespace stay the same.
 
 ## 1. Replace string declarations
 

@@ -2,11 +2,11 @@
 
 All notable changes will be documented here. Version numbering follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [2.0.0] — 2026-12-23
 
 ### Added
 
-- Document [performance across 1.0.2, 1.5.0 and the 2.0 development build](docs/performance.md), including peak memory and the cost of each JSON shape.
+- Document [performance across 1.0.2, 1.5.0 and 2.0.0](docs/performance.md), including peak memory and the cost of each JSON shape.
 - Extend [`TypedCollection` or `TypedMap`](README.md#choose-the-json-shape) to encode a JSON list or object while keeping the original keys in PHP. `TypedArray::jsonSerialize()` now declares `array|object` to support both shapes. Existing collections keep their JSON output.
 
 ### 2.0 breaking changes

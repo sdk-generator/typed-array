@@ -2,7 +2,7 @@
 
 Declare the value type once and use `[]`, string or integer keys and `foreach` as usual. PHP throws a `TypeError` if an incompatible value reaches the constructor, a direct assignment or `append()`.
 
-**2.0 development branch · PHP 8.0+ · No third-party runtime dependencies.** For the published 1.x API, see the [1.5.0 README](https://github.com/sdk-generator/typed-array/blob/1.5.0/README.md).
+**2.0.0 · PHP 8.0+ · No third-party runtime dependencies.** For the published 1.x API, see the [1.5.0 README](https://github.com/sdk-generator/typed-array/blob/1.5.0/README.md).
 
 ```php
 use TypedArray\TypedArray;
@@ -27,12 +27,10 @@ try {
 
 > **Upgrading from 1.x?** Replace `$expected_type` before relying on type checks. A class that declares only the old property will accept any value. See the [migration guide](docs/migration.md).
 
-## Try this branch
-
-To try 2.0 in a separate project, install the development branch.
+## Install
 
 ```bash
-composer require sdk-generator/typed-array:dev-release/2.0.0
+composer require "sdk-generator/typed-array:^2.0"
 ```
 
 Load `vendor/autoload.php` before running the examples. If you already have this checkout, run `composer install` in it to include the development tools. See [Packagist](https://packagist.org/packages/sdk-generator/typed-array) for available releases.
@@ -112,9 +110,9 @@ Use `getArrayCopy()` with functions that take a PHP array.
 
 ## Performance
 
-On PHP 8.4.28 with OPcache enabled, the 2.0 development build took **34.5% less time** than 1.5.0 to write 100 existing objects by index in warm code.
+On PHP 8.4.28 with OPcache enabled, 2.0.0 took **34.5% less time** than 1.5.0 to write 100 existing objects by index in warm code.
 
-| Warm operation | 1.0.2 | 1.5.0 | 2.0 development |
+| Warm operation | 1.0.2 | 1.5.0 | 2.0.0 |
 | --- | ---: | ---: | ---: |
 | Write 100 existing objects by index | 8.40 µs | 8.75 µs | 5.66 µs |
 | Write 100 integers with `[]` | 6.57 µs | 8.68 µs | 4.96 µs |
