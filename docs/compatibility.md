@@ -47,7 +47,30 @@ If a serializer has already converted nested items, it can pass the resulting ar
 
 ## Paths that bypass the check
 
-SPL exposes storage directly in several places. A writable iterator, an external `ArrayIterator`, a reference in the original array or a `foreach` loop by reference can change a value without calling `offsetSet()`. Restoring a native serialized object can also bypass construction.
+### Increment and decrement
+
+PHP can update an `ArrayObject` entry in place when you use `++` or `--`, skipping `offsetSet()`. Both prefix and postfix forms can change the stored type. For example, incrementing a numeric string can turn it into an integer. Incrementing `PHP_INT_MAX` can turn an integer into a float.
+
+```php
+use TypedArray\StringArray;
+
+$codes = new StringArray(['9']);
+++$codes[0];
+var_dump($codes[0]); // int(10)
+
+$codes = new StringArray(['9']);
+try {
+    $codes[0] = $codes[0] + 1;
+} catch (TypeError $error) {
+    var_dump($codes[0]); // string(1) "9"
+}
+```
+
+The second assignment goes through `offsetSet()`. PHP rejects the integer before it replaces the stored string. This distinction also applies to 1.5.0.
+
+### Iterators and references
+
+A writable iterator, an external `ArrayIterator`, a reference in the original array or a `foreach` loop by reference can change a value without calling `offsetSet()`.
 
 ```php
 use TypedArray\IntegerArray;
@@ -57,6 +80,10 @@ $numbers->getIterator()[0] = 'text'; // Bypasses offsetSet().
 echo $numbers[0];                    // text
 ```
 
-Prefer direct writes to the collection. When receiving a collection that may have been modified through one of these paths, construct a new instance from its current values to check them again. `getArrayCopy()` copies the array structure. Nested objects and existing references may still be shared.
+### Native PHP serialization
+
+In 2.0, PHP can restore an `ArrayObject` from serialized data without running the constructor or checking the stored values. Subsequent direct assignments still use the declared type.
+
+To recheck the current values of a collection after any of these operations, pass its `getArrayCopy()` result to a new instance of the same class. This checks the values at that point in time. Nested objects and existing references may still be shared.
 
 See [item declarations](types.md) and [migration from 1.x](migration.md).

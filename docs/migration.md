@@ -49,10 +49,20 @@ echo json_encode($nonzero, JSON_THROW_ON_ERROR); // {"open":2}
 
 ## 3. Move value rules to the application
 
-2.0 checks item types only. Remove `$item_rules` and `$array_rules` after moving those checks into the code that owns them. Replace handlers for `RuleViolation` with the appropriate domain error handling. A string such as `'not-an-email'` is a valid string. See [migrating rules](rules.md).
+Check subclasses that override `validate()` or `accepts()`. In 1.5.0, the collection called those methods when checking values. In 2.0, constructors and writes use the native `$type` declaration. An override can remain in your code without ever running. Move any extra checks to the code that owns the rule.
 
-## 4. Check consumers
+Remove `$item_rules` and `$array_rules` after moving those checks into the code that owns them. Replace handlers for `RuleViolation` with the appropriate domain error handling. A string such as `'not-an-email'` is a valid string. See [migrating rules](rules.md).
 
-Run each consumer's tests with the local package. Include a rejected item, a failed batch replacement and serialization with named keys. Check any use of iterators, references or native serialization against the [storage contract](compatibility.md). Keep generated clients that still require 1.x on that version until their source templates and runtime are updated.
+## 4. Review PHPStan annotations
+
+Remove annotations such as `@extends TypedArray<int>`. The 2.0 base class declares `ArrayObject<array-key, mixed>` and no longer defines a generic type parameter. PHPStan infers `mixed` for `$counts[0]` on an `IntegerArray`. Run static analysis on code that reads values, especially where a function expects a specific type.
+
+## 5. Review stored collections
+
+Version 1.5.0 rechecked restored values in `__unserialize()`. Version 2.0 inherits native restoration from `ArrayObject`. Review caches and sessions that hold serialized collections. To keep constructor checks at this boundary, store the values as a plain array and construct the collection when reading them back.
+
+## 6. Check consumers
+
+Run each consumer's tests with the local package. Include a rejected item, a failed batch replacement and serialization with named keys. Check uses of [in-place operators, iterators and references](compatibility.md#paths-that-bypass-the-check). Keep generated clients that still require 1.x on that version until their source templates and runtime are updated.
 
 [Published 1.5.0 documentation](https://github.com/sdk-generator/typed-array/tree/1.5.0/docs)

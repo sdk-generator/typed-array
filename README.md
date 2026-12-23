@@ -1,6 +1,6 @@
 # TypedArray for PHP
 
-Give a collection a name and declare the type of its values once. Keep the familiar `[]` syntax, string or integer keys and `foreach`. PHP rejects an incompatible value with a `TypeError` at the write that introduced it.
+Declare the value type once and use `[]`, string or integer keys and `foreach` as usual. PHP throws a `TypeError` if an incompatible value reaches the constructor, a direct assignment or `append()`.
 
 **2.0 development branch · PHP 8.0+ · No third-party runtime dependencies.** For the published 1.x API, see the [1.5.0 README](https://github.com/sdk-generator/typed-array/blob/1.5.0/README.md).
 
@@ -29,7 +29,13 @@ try {
 
 ## Try this branch
 
-From this checkout, run `composer install --no-dev` and load `vendor/autoload.php` in your script. To work on the library, use `composer install` with development dependencies. The [Packagist package](https://packagist.org/packages/sdk-generator/typed-array) has the Composer name `sdk-generator/typed-array`. An unversioned install from Packagist does not select this local checkout.
+To try 2.0 in a separate project, install the development branch.
+
+```bash
+composer require sdk-generator/typed-array:dev-release/2.0.0
+```
+
+Load `vendor/autoload.php` before running the examples. If you already have this checkout, run `composer install` in it to include the development tools. See [Packagist](https://packagist.org/packages/sdk-generator/typed-array) for available releases.
 
 ## Use a built-in collection
 
@@ -98,6 +104,24 @@ try {
 
 `exchangeArray()` accepts only another instance of the same concrete class. It preserves keys and returns the previous items as a native array. The constructor checks individual values, so the exchange trusts the replacement without checking them again.
 
-TypedArray extends `ArrayObject`. Use `getArrayCopy()` with functions that take a PHP array. Writes through references or native iterators can bypass checks. See [storage, JSON and limitations](docs/compatibility.md).
+## Which writes are checked?
 
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+TypedArray extends `ArrayObject`. Use direct assignments such as `$counts['open'] = $counts['open'] + 1` when you need the type check. In-place `++` and `--`, references and writable iterators can bypass it. See [storage and type checks](docs/compatibility.md#paths-that-bypass-the-check) for examples.
+
+Use `getArrayCopy()` with functions that take a PHP array.
+
+## Performance
+
+On PHP 8.4.28 with OPcache enabled, the 2.0 development build took **34.5% less time** than 1.5.0 to write 100 existing objects by index in warm code.
+
+| Warm operation | 1.0.2 | 1.5.0 | 2.0 development |
+| --- | ---: | ---: | ---: |
+| Write 100 existing objects by index | 8.40 µs | 8.75 µs | 5.66 µs |
+| Write 100 integers with `[]` | 6.57 µs | 8.68 µs | 4.96 µs |
+| Construct from 100 integers | 2.82 µs | 0.48 µs | 0.73 µs |
+
+If you already have the 100 integers in an array, passing them to the 2.0 constructor is faster than adding them one at a time. The 1.5.0 constructor still wins on this batch.
+
+See [cold and warm timings, peak memory and JSON results](docs/performance.md) for the full comparison and method.
+
+[Changelog](CHANGELOG.md) · [Contributing](https://github.com/sdk-generator/typed-array/blob/master/CONTRIBUTING.md) · [MIT license](LICENSE)
