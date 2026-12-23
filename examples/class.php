@@ -26,7 +26,7 @@ class AdminUser extends User
 
 class UserArray extends TypedArray
 {
-    protected string $expected_type = User::class;
+    protected User $type;
 }
 
 try {

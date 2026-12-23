@@ -12,194 +12,121 @@ use TypedArray\BooleanArray;
 use TypedArray\DoubleArray;
 use TypedArray\IntegerArray;
 use TypedArray\ObjectArray;
-use TypedArray\ResourceArray;
 use TypedArray\StringArray;
 use TypedArray\TypedArray;
 
 class FixtureUser {}
-class FixtureAdminUser extends FixtureUser {}
-class FixtureOtherObject {}
-class FixtureUserArray extends TypedArray
+final class FixtureAdminUser extends FixtureUser {}
+
+final class FixtureUserArray extends TypedArray
 {
-    protected string $expected_type = FixtureUser::class;
-}
-class FixtureMissingTypeArray extends TypedArray {}
-class FixtureInvalidTypeArray extends TypedArray
-{
-    protected string $expected_type = 'not_a_real_type';
+    protected FixtureUser $type;
 }
 
 final class TypedArrayTest extends TestCase
 {
-    public function testEmptyCollectionsAreAllowed(): void
+    public function testExchangeReturnsPreviousItemsAndKeepsTypeChecks(): void
     {
-        self::assertSame([], (new IntegerArray())->getArrayCopy());
-        self::assertSame([], (new FixtureUserArray())->getArrayCopy());
+        $numbers = new IntegerArray([1]);
+        $replacement = new IntegerArray(['new' => 2, 8 => 3]);
+        self::assertSame([1], $numbers->exchangeArray($replacement));
+
+        $replacement['new'] = 4;
+        self::assertSame(['new' => 2, 8 => 3], $numbers->getArrayCopy());
+
+        $this->expectException(TypeError::class);
+        $numbers->append('wrong');
     }
 
-    public function testPrimitiveCollectionsAcceptValuesOfTheirDeclaredType(): void
+    public function testExchangeRejectsAnythingExceptTheSameConcreteClass(): void
+    {
+        $items = new IntegerArray([42]);
+        $subclass = new class([1]) extends IntegerArray {};
+
+        foreach ([[1, 2], new StringArray(), $subclass, new \ArrayIterator([1]), (object) ['a' => 1]] as $input) {
+            self::assertTypeError(static fn () => $items->exchangeArray($input), IntegerArray::class);
+            self::assertSame([42], $items->getArrayCopy());
+        }
+    }
+
+    public function testValidValuesKeepTheirTypeAndIdentity(): void
     {
         $examples = [
             [BooleanArray::class, [true, false]],
-            [IntegerArray::class, [0, -12, 42]],
+            [IntegerArray::class, [10, 20, 0, -12, PHP_INT_MIN, PHP_INT_MAX]],
             [DoubleArray::class, [0.0, -1.5, 2.5]],
-            [StringArray::class, ['', 'hello']],
+            [StringArray::class, ['', 'hello', '42']],
             [ArrayArray::class, [[1], ['key' => 'value']]],
-            [ObjectArray::class, [new stdClass(), new FixtureOtherObject()]],
+            [ObjectArray::class, [new stdClass(), new FixtureUser()]],
+            [FixtureUserArray::class, [new FixtureUser(), new FixtureAdminUser()]],
         ];
 
         foreach ($examples as [$class, $values]) {
-            $collection = new $class($values);
-            self::assertSame($values, $collection->getArrayCopy(), $class);
+            $indexed = new $class();
+            $appended = new $class();
+            $keyed = new $class();
+            self::assertSame([], $indexed->getArrayCopy(), $class);
+            self::assertSame($values, (new $class($values))->getArrayCopy(), $class);
+
+            foreach ($values as $key => $value) {
+                $indexed[] = $value;
+                $appended->append($value);
+                $keyed[$key] = $value;
+            }
+            self::assertSame($values, $indexed->getArrayCopy(), $class);
+            self::assertSame($values, $appended->getArrayCopy(), $class);
+            self::assertSame($values, $keyed->getArrayCopy(), $class);
         }
     }
 
-    public function testPrimitiveCollectionsRejectWrongTypesOnConstruction(): void
+    public function testInvalidValuesAreRejectedBeforeAnyWrite(): void
     {
         $examples = [
-            [BooleanArray::class, 1],
-            [IntegerArray::class, '42'],
-            [DoubleArray::class, 5],
-            [StringArray::class, 7],
-            [ArrayArray::class, 'not an array'],
-            [ObjectArray::class, []],
-            [ResourceArray::class, 'not a resource'],
+            [BooleanArray::class, false, [1, 'true', null]],
+            [IntegerArray::class, 0, ['Hello', '42', 1.0, true, null]],
+            [DoubleArray::class, 1.25, ['1.25', false, null]],
+            [StringArray::class, '', [7, false, null]],
+            [ArrayArray::class, [], ['not an array', new stdClass(), null]],
+            [ObjectArray::class, new stdClass(), [[], 42, null]],
+            [FixtureUserArray::class, new FixtureUser(), [new stdClass(), 'user', null]],
         ];
 
-        foreach ($examples as [$class, $invalid]) {
-            $this->assertTypeError(static function () use ($class, $invalid): void {
-                new $class([$invalid]);
-            });
+        foreach ($examples as [$class, $valid, $invalid]) {
+            $items = new $class(['original' => $valid]);
+            foreach ($invalid as $bad) {
+                self::assertTypeError(static fn () => new $class([$bad, $valid, $valid]));
+                self::assertTypeError(static fn () => new $class([$valid, $bad, $valid]));
+                self::assertTypeError(static fn () => new $class([$valid, $valid, $bad]));
+                self::assertTypeError(static fn () => $items[] = $bad);
+                self::assertTypeError(static fn () => $items->append($bad));
+                self::assertTypeError(static fn () => $items['original'] = $bad);
+                self::assertSame(['original' => $valid], $items->getArrayCopy(), $class);
+            }
         }
     }
 
-    public function testResourceArrayAcceptsOpenResources(): void
+    public function testKeysIterationReplacementAndRemoval(): void
     {
-        $resource = fopen('php://memory', 'r+');
-        self::assertIsResource($resource);
+        $values = ['first' => 1, 42 => 2, -1 => 3, '01' => 4];
+        $items = new IntegerArray($values);
+        self::assertSame($values, iterator_to_array($items));
+        $copy = $items->getArrayCopy();
+        $copy[42] = 'external';
+        self::assertSame(2, $items[42]);
 
-        try {
-            $collection = new ResourceArray([$resource]);
-            self::assertSame($resource, $collection[0]);
-        } finally {
-            fclose($resource);
-        }
+        $items[42] = 5;
+        unset($items[-1]);
+        $items[] = 6;
+        self::assertSame(['first' => 1, 42 => 5, '01' => 4, 43 => 6], $items->getArrayCopy());
     }
 
-    public function testAppendAndOffsetSetValidateValues(): void
-    {
-        $numbers = new IntegerArray([10]);
-        $numbers->append(20);
-        $numbers[] = 30;
-        $numbers['answer'] = 42;
-        $numbers[0] = -1;
-
-        self::assertSame([0 => -1, 1 => 20, 2 => 30, 'answer' => 42], $numbers->getArrayCopy());
-
-        $this->assertTypeError(static function () use ($numbers): void {
-            $numbers->append('invalid');
-        });
-        $this->assertTypeError(static function () use ($numbers): void {
-            $numbers[] = 'invalid';
-        });
-        $this->assertTypeError(static function () use ($numbers): void {
-            $numbers['answer'] = 1.5;
-        });
-
-        self::assertSame([0 => -1, 1 => 20, 2 => 30, 'answer' => 42], $numbers->getArrayCopy());
-    }
-
-    public function testAssociativeKeysAndIterationWork(): void
-    {
-        $strings = new StringArray(['admin' => 'Alice', 'editor' => 'Bob']);
-        $strings['viewer'] = 'Eve';
-
-        self::assertCount(3, $strings);
-        self::assertSame('Alice', $strings['admin']);
-        self::assertSame(
-            ['admin' => 'Alice', 'editor' => 'Bob', 'viewer' => 'Eve'],
-            iterator_to_array($strings)
-        );
-    }
-
-    public function testRemovalAndCopiedStorage(): void
-    {
-        $numbers = new IntegerArray([1, 2]);
-        $copy = $numbers->getArrayCopy();
-        $copy[0] = 'not an integer';
-        self::assertSame(1, $numbers[0]);
-
-        unset($numbers[0]);
-        self::assertSame([1 => 2], $numbers->getArrayCopy());
-    }
-
-    public function testClassCollectionsAcceptSubclasses(): void
-    {
-        $user = new FixtureUser();
-        $admin = new FixtureAdminUser();
-        $users = new FixtureUserArray([$user, $admin]);
-        $users['third'] = new FixtureAdminUser();
-
-        self::assertSame($user, $users[0]);
-        self::assertSame($admin, $users[1]);
-        self::assertInstanceOf(FixtureAdminUser::class, $users['third']);
-    }
-
-    public function testClassCollectionsRejectUnrelatedObjectsAndScalars(): void
-    {
-        $users = new FixtureUserArray([new FixtureUser()]);
-
-        $this->assertTypeError(static function () use ($users): void {
-            $users[] = new FixtureOtherObject();
-        });
-        $this->assertTypeError(static function () use ($users): void {
-            $users[] = 'not an object';
-        });
-        self::assertCount(1, $users);
-    }
-
-    public function testUndefinedExpectedTypeIsRejected(): void
-    {
-        $this->expectException(TypeError::class);
-        new FixtureMissingTypeArray();
-    }
-
-    public function testUnknownExpectedTypeIsRejected(): void
-    {
-        $this->expectException(TypeError::class);
-        new FixtureInvalidTypeArray();
-    }
-
-    public function testJsonSerializesIndexedAndAssociativeCollections(): void
-    {
-        $indexed = new IntegerArray([1, 2, 3]);
-        $keyed = new StringArray(['first' => 'one', 'second' => 'two']);
-
-        self::assertSame('[1,2,3]', json_encode($indexed, JSON_THROW_ON_ERROR));
-        self::assertSame('{"first":"one","second":"two"}', json_encode($keyed, JSON_THROW_ON_ERROR));
-    }
-
-    public function testNativeSerializeRoundTripPreservesTypeChecksForNormalValues(): void
-    {
-        $numbers = new IntegerArray([1, 2]);
-        $restored = unserialize(serialize($numbers), ['allowed_classes' => true]);
-
-        self::assertInstanceOf(IntegerArray::class, $restored);
-        self::assertSame([1, 2], $restored->getArrayCopy());
-        $this->assertTypeError(static function () use ($restored): void {
-            $restored[] = 'not an integer';
-        });
-    }
-
-    private function assertTypeError(callable $callback): void
+    private static function assertTypeError(callable $write, string $expected = '::$type'): void
     {
         try {
-            $callback();
+            $write();
+            self::fail('Expected PHP to reject the item.');
         } catch (TypeError $error) {
-            self::assertStringContainsString('type', $error->getMessage());
-            return;
+            self::assertStringContainsString($expected, $error->getMessage());
         }
-
-        self::fail('Expected a TypeError for a value of the wrong type.');
     }
 }

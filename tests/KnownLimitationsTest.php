@@ -9,29 +9,26 @@ use PHPUnit\Framework\TestCase;
 use TypeError;
 use TypedArray\IntegerArray;
 
-/**
- * Contract tests for native SPL write-through interoperability.
- *
- * TypedArray validates its own write methods, but ArrayObject iterators and
- * foreach-by-reference can mutate native storage without invoking them.
- * Those native behaviors remain intentionally supported in compatible 1.x.
- */
+/** Native SPL operations that bypass the collection's explicit write methods. */
 final class KnownLimitationsTest extends TestCase
 {
-    public function testExchangeArrayRejectsValuesOfTheWrongType(): void
+    public function testAnInputReferenceCanChangeTheStoredType(): void
     {
-        $numbers = new IntegerArray([1]);
-        $this->expectException(TypeError::class);
-        $numbers->exchangeArray(['wrong']);
+        $value = 1;
+        $numbers = new IntegerArray([&$value]);
+        $value = 'changed';
+
+        self::assertSame('changed', $numbers[0]);
     }
 
-    public function testGetIteratorAllowsNativeWritesWithoutTypeValidation(): void
+    public function testNativeIteratorBypassesTypeCheckingButDoesNotDisableIt(): void
     {
         $numbers = new IntegerArray([1]);
-        $iterator = $numbers->getIterator();
-        $iterator[0] = 'wrong';
-
+        $numbers->getIterator()[0] = 'wrong';
         self::assertSame('wrong', $numbers[0]);
+
+        $this->expectException(TypeError::class);
+        $numbers[0] = 'also wrong';
     }
 
     public function testExternalArrayIteratorAllowsNativeWritesWithoutTypeValidation(): void
@@ -75,28 +72,15 @@ final class KnownLimitationsTest extends TestCase
         self::assertSame('wrong', $numbers[0]);
     }
 
-    public function testNativeIteratorWriteDoesNotDisableValidationOfTypedArrayWrites(): void
+    public function testNativeRestorationBypassesTheConstructorButKeepsWriteChecks(): void
     {
-        $numbers = new IntegerArray([1]);
-        $numbers->getIterator()[0] = 'wrong';
-        self::assertSame('wrong', $numbers[0]);
+        $payload = (new IntegerArray([1]))->__serialize();
+        $payload[1] = ['wrong'];
+        $numbers = new IntegerArray();
+        $numbers->__unserialize($payload);
+        self::assertSame(['wrong'], $numbers->getArrayCopy());
 
         $this->expectException(TypeError::class);
-        $numbers[0] = 'also wrong';
-    }
-
-    public function testUnserializationCannotInjectWrongTypes(): void
-    {
-        $numbers = new IntegerArray([777777]);
-        $payload = str_replace('i:777777;', 's:5:"wrong";', serialize($numbers));
-        self::assertNotSame(serialize($numbers), $payload);
-        $this->expectException(TypeError::class);
-        unserialize($payload, ['allowed_classes' => true]);
-    }
-
-    public function testCastingToStringDoesNotRaiseValueError(): void
-    {
-        $numbers = new IntegerArray([1]);
-        self::assertIsString((string) $numbers);
+        $numbers[] = 'also wrong';
     }
 }

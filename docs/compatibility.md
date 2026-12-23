@@ -1,45 +1,89 @@
-# Compatibility and runtime validation contract
+# Storage and type checks in 2.0
 
-TypedArray requires PHP 8.0 or later. CI exercises PHP 8.0 through PHP 8.6, including versions that no longer receive upstream security updates. Production deployments should use a supported PHP version.
+TypedArray is a mutable `ArrayObject`. It supports PHP 8.0 and later. The item declaration belongs to the collection class. A caller's `strict_types` setting does not change it.
 
-## Validated operations
+## Checked operations
 
-The constructor, `append()`, `offsetSet()`, and `exchangeArray()` validate each value before adding it to the native `ArrayObject` storage. Native unserialization validates restored elements and rejects changes to the declared expected type.
+| Operation | What happens |
+| --- | --- |
+| `new IdArray($items)` | Checks each value before installing the array. |
+| `$ids[] = $value`, `$ids[$key] = $value`, `offsetSet()` | Checks the new value before changing storage. |
+| `append()` | Inherited from `ArrayObject`. It delegates to `offsetSet()`, so the value is checked once. |
+| `exchangeArray($items)` | Requires the exact same collection class. Replaces the contents and returns the previous items as a native array. |
+| `unset($ids[$key])` | Removes the entry. No minimum size is enforced. |
 
-For these operations, incompatible values throw `TypeError`. The library uses PHP runtime types for integers, floats, booleans, strings, arrays, objects, and resources. Collections declared for a class or interface also accept compatible subclasses and implementations. PHPDoc annotations assist static analysis but do not affect runtime behavior.
+A type mismatch throws `TypeError`. Failed replacements keep the old contents. The temporary property releases the last checked item even if an exception interrupts the batch. A collection without a declared `$type` accepts any value.
 
-## Native SPL writes are intentionally allowed
+`exchangeArray()` rejects native arrays, other collection classes and subclasses of the receiving class. It takes the replacement’s array contents without rechecking each item. Later writes to the source collection do not replace entries in the destination. Existing references and nested objects may still be shared. An invalid item introduced through an unchecked path can therefore be transferred. The inherited `ARRAY_AS_PROPS` flag is unsupported. Use `$ids['name']` for a named entry.
 
-TypedArray extends `ArrayObject` for compatibility with native SPL collections. Some writes act directly on inherited native storage instead of invoking `TypedArray::offsetSet()` or `TypedArray::append()`:
-
-- `$collection->getIterator()[0] = $value` (writable iterator returned by `getIterator()`).
-- `(new \ArrayIterator($collection))[0] = $value` (external writable iterator). PHP 8.6 deprecates passing an object to `ArrayIterator` for this reason.
-- `foreach ($collection as &$value) { ... }` (assignment through a reference).
-
-These operations can change an element to a different type without throwing `TypeError`. They are deliberate native SPL interoperability behavior for the compatible 1.x API, not failed expectations in the test suite. The three paths are covered by executable tests in `tests/KnownLimitationsTest.php`.
-
-For example:
+## JSON and keys
 
 ```php
-$numbers = new \TypedArray\IntegerArray([1, 2]);
+use TypedArray\TypedCollection;
 
-foreach ($numbers as &$number) {
-    $number = 'changed';
+final class Colors extends TypedCollection
+{
+    protected string $type;
 }
-unset($number); // Release the last element's reference.
 
-$numbers[0]; // 'changed' — assignment by reference did not run the validator.
-$numbers[0] = 3; // Validated by TypedArray::offsetSet().
+$colors = new Colors(['red', 'green', 'blue']);
+unset($colors[1]);
+
+echo json_encode($colors, JSON_THROW_ON_ERROR); // ["red","blue"]
+echo $colors[2];                               // blue
 ```
 
-**Contract:** TypedArray validates its own construction, restoration, and explicit write methods. It does not promise that every value in native `ArrayObject` storage always matches the declared type after SPL write-through or by-reference mutation. Reading or iterating does not automatically revalidate existing values. Developers using these low-level mutations are responsible for the resulting contents.
+With the default `json_encode()` flags, each collection chooses its own shape, including when nested.
 
-Do not use TypedArray as a security boundary for untrusted or hostile code.
+| Base class | Empty | `[10, 20]` | `[2 => 10]` | `['home' => 10]` |
+| --- | --- | --- | --- | --- |
+| `TypedArray` | `[]` | `[10,20]` | `{"2":10}` | `{"home":10}` |
+| `TypedCollection` | `[]` | `[10,20]` | `[10]` | `[10]` |
+| `TypedMap` | `{}` | `{"0":10,"1":20}` | `{"2":10}` | `{"home":10}` |
 
-## Future strict invariants
+`TypedCollection` emits values in iteration order. `TypedMap` emits every key as a JSON property name. Indexing, iteration and casting to a PHP array keep the stored keys in both classes. A string cast returns the collection's class name.
 
-A stronger invariant for all native mutation paths would require a separate design and a compatibility review. In particular, composition rather than `ArrayObject` inheritance could change `instanceof ArrayObject`, inherited methods, and iterator write-through semantics. Such a change belongs in a major release rather than being silently introduced into the compatible 1.x API.
+If a serializer has already converted nested items, it can pass the resulting array to `$collection->jsonSerialize($prepared)` on `TypedCollection` or `TypedMap`. This applies only the JSON shape. The prepared values are neither stored nor type-checked.
 
-## Backward compatibility
+## Paths that bypass the check
 
-The published type-only examples use `sdk-generator/typed-array` 1.4.1. The rules and trusted-build examples use the 1.5.0 candidate. Breaking changes require a new major version and a migration guide. [Published versions](https://packagist.org/packages/sdk-generator/typed-array)
+### Increment and decrement
+
+PHP can update an `ArrayObject` entry in place when you use `++` or `--`, skipping `offsetSet()`. Both prefix and postfix forms can change the stored type. For example, incrementing a numeric string can turn it into an integer. Incrementing `PHP_INT_MAX` can turn an integer into a float.
+
+```php
+use TypedArray\StringArray;
+
+$codes = new StringArray(['9']);
+++$codes[0];
+var_dump($codes[0]); // int(10)
+
+$codes = new StringArray(['9']);
+try {
+    $codes[0] = $codes[0] + 1;
+} catch (TypeError $error) {
+    var_dump($codes[0]); // string(1) "9"
+}
+```
+
+The second assignment goes through `offsetSet()`. PHP rejects the integer before it replaces the stored string. This distinction also applies to 1.5.0.
+
+### Iterators and references
+
+A writable iterator, an external `ArrayIterator`, a reference in the original array or a `foreach` loop by reference can change a value without calling `offsetSet()`.
+
+```php
+use TypedArray\IntegerArray;
+
+$numbers = new IntegerArray([1]);
+$numbers->getIterator()[0] = 'text'; // Bypasses offsetSet().
+echo $numbers[0];                    // text
+```
+
+### Native PHP serialization
+
+In 2.0, PHP can restore an `ArrayObject` from serialized data without running the constructor or checking the stored values. Subsequent direct assignments still use the declared type.
+
+To recheck the current values of a collection after any of these operations, pass its `getArrayCopy()` result to a new instance of the same class. This checks the values at that point in time. Nested objects and existing references may still be shared.
+
+See [item declarations](types.md) and [migration from 1.x](migration.md).

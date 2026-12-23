@@ -1,9 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TypedArray;
 
-/** @extends TypedArray<int> */
 class IntegerArray extends TypedArray
 {
-    protected string $expected_type = 'integer';
+    protected int $type;
 }

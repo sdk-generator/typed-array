@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TypedArray;
 
-/** @extends TypedArray<array<array-key, mixed>> */
 class ArrayArray extends TypedArray
 {
-    protected string $expected_type = 'array';
+    /** @var array<array-key, mixed> */
+    protected array $type;
 }
